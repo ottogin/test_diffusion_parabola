@@ -7,6 +7,7 @@ Distance to stdout.
 
 import argparse
 import math
+import time
 
 import numpy as np
 import torch
@@ -208,6 +209,18 @@ def train(args):
     )
     print(f"total parameters: {total_params:,}")
 
+    # torch.compile for faster forward/backward on supported backends
+    if args.compile and hasattr(torch, "compile"):
+        try:
+            enc = torch.compile(enc)
+            dec = torch.compile(dec)
+            diff = torch.compile(diff)
+            print("torch.compile: enabled")
+        except Exception as e:
+            print(f"torch.compile: skipped ({e})")
+    else:
+        print("torch.compile: disabled")
+
     opt = torch.optim.Adam(
         list(enc.parameters()) + list(dec.parameters())
         + list(diff.parameters()) + [lgs],
@@ -218,6 +231,7 @@ def train(args):
     w2, w3, beta = 1.0, 1.0, 0.01
 
     print(f"training for {args.n_steps} steps (batch_size={args.batch_size}, lr={args.lr})")
+    t0 = time.perf_counter()
 
     for step in range(args.n_steps):
         idx = torch.randint(0, n, (args.batch_size,), device=device)
@@ -258,6 +272,9 @@ def train(args):
                 f"lgs=[{lgs_np[0]:.4f} {lgs_np[1]:.4f}]"
             )
 
+    elapsed = time.perf_counter() - t0
+    print(f"training done in {elapsed:.1f}s ({args.n_steps / elapsed:.0f} steps/s)")
+
     # ------------------------------------------------------------------
     # Evaluation
     # ------------------------------------------------------------------
@@ -283,7 +300,7 @@ def train(args):
 def main():
     parser = argparse.ArgumentParser(description="Train VAE+Diffusion on parabola data")
     parser.add_argument("--n-steps", type=int, default=5000, help="Training iterations")
-    parser.add_argument("--batch-size", type=int, default=256, help="Batch size")
+    parser.add_argument("--batch-size", type=int, default=512, help="Batch size")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
     parser.add_argument("--hidden", type=int, default=256, help="Hidden layer width")
     parser.add_argument("--T", type=int, default=1000, help="Diffusion timesteps")
@@ -291,6 +308,10 @@ def main():
     parser.add_argument("--n-test", type=int, default=5000, help="Test data points")
     parser.add_argument("--device", type=str, default="auto", help="cpu, cuda, or mps")
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parser.add_argument("--compile", action="store_true", default=False,
+                        help="Use torch.compile (off by default; useful for large models)")
+    parser.add_argument("--no-compile", dest="compile", action="store_false",
+                        help="Disable torch.compile")
     args = parser.parse_args()
     train(args)
 
