@@ -299,7 +299,7 @@ def train(args):
 
 def main():
     parser = argparse.ArgumentParser(description="Train VAE+Diffusion on parabola data")
-    parser.add_argument("--n-steps", type=int, default=5000, help="Training iterations")
+    parser.add_argument("--n-steps", type=int, default=2000, help="Training iterations")
     parser.add_argument("--batch-size", type=int, default=512, help="Batch size")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
     parser.add_argument("--hidden", type=int, default=256, help="Hidden layer width")
